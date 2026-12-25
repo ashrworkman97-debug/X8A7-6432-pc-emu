@@ -137,7 +137,7 @@ impl Machine {
 mod tests {
     use super::*;
     use crate::bus::Bus;
-    use crate::isa::{encode_halt, encode_i21, encode_rrr, Opcode};
+    use crate::isa::{encode_halt, encode_i21, encode_memory, encode_rrr, Opcode};
 
     #[test]
     fn machine_owns_ram_and_runs_a_program_through_the_bus() {
@@ -175,46 +175,52 @@ mod tests {
 
     #[derive(Default)]
     struct ScratchDevice {
-        register: u8,
+        registers: [u8; 16],
     }
 
     impl BusDevice for ScratchDevice {
         fn read(&mut self, offset: u64, output: &mut [u8]) -> Result<(), u32> {
-            if offset != 0 || output.len() != 1 {
-                return Err(1);
-            }
-            output[0] = self.register;
+            let start = usize::try_from(offset).map_err(|_| 1)?;
+            let end = start.checked_add(output.len()).ok_or(1)?;
+            let source = self.registers.get(start..end).ok_or(2)?;
+            output.copy_from_slice(source);
             Ok(())
         }
 
         fn write(&mut self, offset: u64, input: &[u8]) -> Result<(), u32> {
-            if offset != 0 || input.len() != 1 {
-                return Err(1);
-            }
-            self.register = input[0];
+            let start = usize::try_from(offset).map_err(|_| 1)?;
+            let end = start.checked_add(input.len()).ok_or(1)?;
+            let destination = self.registers.get_mut(start..end).ok_or(2)?;
+            destination.copy_from_slice(input);
             Ok(())
         }
     }
 
     #[test]
-    fn machine_can_attach_memory_mapped_hardware() {
-        let mut machine = Machine::new(CpuMode::Bits64, 128).expect("machine allocation");
-        machine
-            .map_device(0xFFFF_0000, 16, ScratchDevice::default())
-            .expect("device mapping");
+    fn cpu_load_and_store_instructions_reach_mapped_hardware() {
+        for mode in [CpuMode::Bits32, CpuMode::Bits64] {
+            let program = [
+                encode_i21(Opcode::MovI, 1, 0x1000).to_le_bytes(),
+                encode_i21(Opcode::MovI, 2, 0x5A).to_le_bytes(),
+                encode_memory(Opcode::StoreW, 2, 1, 0).to_le_bytes(),
+                encode_memory(Opcode::LoadW, 3, 1, 0).to_le_bytes(),
+                encode_halt().to_le_bytes(),
+            ]
+            .concat();
 
-        machine
-            .bus_mut()
-            .write(0xFFFF_0000, &[0xA5])
-            .expect("device write");
+            let mut machine = Machine::new(mode, 128).expect("machine allocation");
+            machine
+                .map_device(0x1000, 16, ScratchDevice::default())
+                .expect("device mapping");
+            machine.load_program(&program).expect("program fits");
 
-        let mut value = [0];
-        machine
-            .bus_mut()
-            .read(0xFFFF_0000, &mut value)
-            .expect("device read");
-
-        assert_eq!(value, [0xA5]);
-        assert_eq!(machine.bus().access_count(), 2);
+            assert_eq!(
+                machine.run_until_halt(10),
+                Ok(RunOutcome::Halted { steps: 5 })
+            );
+            assert_eq!(machine.cpu().register(3), Some(0x5A));
+            // Five instruction fetches, one device write, and one device read.
+            assert_eq!(machine.bus().access_count(), 7);
+        }
     }
 }
