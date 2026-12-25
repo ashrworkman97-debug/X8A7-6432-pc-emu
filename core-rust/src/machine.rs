@@ -180,9 +180,9 @@ mod tests {
 
     impl BusDevice for ScratchDevice {
         fn read(&mut self, offset: u64, output: &mut [u8]) -> Result<(), u32> {
-            let start = usize::try_from(offset).map_err(|_| 1)?;
-            let end = start.checked_add(output.len()).ok_or(1)?;
-            let source = self.registers.get(start..end).ok_or(2)?;
+            let start = usize::try_from(offset).map_err(|_| 1_u32)?;
+            let end = start.checked_add(output.len()).ok_or(1_u32)?;
+            let source = self.registers.get(start..end).ok_or(2_u32)?;
             output.copy_from_slice(source);
             Ok(())
         }
