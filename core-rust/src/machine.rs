@@ -84,11 +84,7 @@ impl Machine {
             STANDARD_DEVICE_WINDOW_SIZE,
             TextConsole::new(),
         )?;
-        machine.map_device(
-            KEYBOARD_BASE,
-            STANDARD_DEVICE_WINDOW_SIZE,
-            Keyboard::new(),
-        )?;
+        machine.map_device(KEYBOARD_BASE, STANDARD_DEVICE_WINDOW_SIZE, Keyboard::new())?;
         machine.map_device(
             SYSTEM_TIMER_BASE,
             STANDARD_DEVICE_WINDOW_SIZE,
@@ -212,8 +208,8 @@ impl Machine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::isa::{encode_halt, encode_i21, encode_memory, encode_rrr, Opcode};
     use crate::devices::{KEYBOARD_BASE, SYSTEM_TIMER_BASE};
+    use crate::isa::{encode_halt, encode_i21, encode_memory, encode_rrr, Opcode};
 
     #[test]
     fn machine_owns_ram_and_runs_a_program_through_the_bus() {
@@ -318,8 +314,7 @@ mod tests {
             ]
             .concat();
 
-            let mut machine =
-                Machine::new_with_standard_devices(mode, 128).expect("machine setup");
+            let mut machine = Machine::new_with_standard_devices(mode, 128).expect("machine setup");
             machine.load_program(&program).expect("program fits");
 
             assert_eq!(
@@ -376,7 +371,19 @@ mod tests {
         );
         assert_eq!(machine.cpu().register(3), Some(3));
         assert_eq!(machine.timer().unwrap().ticks(), 5);
-        assert_eq!(machine.device::<SystemTimer>(SYSTEM_TIMER_BASE).unwrap().ticks(), 5);
-        assert_eq!(machine.device::<Keyboard>(KEYBOARD_BASE).unwrap().queued_bytes(), 0);
+        assert_eq!(
+            machine
+                .device::<SystemTimer>(SYSTEM_TIMER_BASE)
+                .unwrap()
+                .ticks(),
+            5
+        );
+        assert_eq!(
+            machine
+                .device::<Keyboard>(KEYBOARD_BASE)
+                .unwrap()
+                .queued_bytes(),
+            0
+        );
     }
 }
