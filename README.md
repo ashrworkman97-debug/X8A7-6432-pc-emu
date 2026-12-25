@@ -2,25 +2,27 @@
 
 **REDESIGNING SOFTWARE HURDLES FOR US ALL**
 
-An original browser-based computer emulator project. The long-term goal is to create a custom X8A7 CPU architecture and virtual hardware without relying on a prebuilt emulation engine.
+An original browser-based computer emulator project. The goal is to build a custom X8A7 CPU architecture and virtual hardware without relying on a prebuilt emulation engine.
 
 ## Current status
 
-The repository now has the first draft of the actual X8A7 machine foundation:
+The X8A7 foundation now includes:
 
-- A Rust CPU interpreter for the draft X8A7-32 and X8A7-64 instruction sets
+- A draft X8A7-32 and X8A7-64 CPU interpreter written in Rust
 - 32 integer registers, with r0 hardwired to zero
-- A byte-addressed program counter and 32-bit instruction words
+- A byte-addressed program counter and fixed 32-bit instruction words
 - Arithmetic, logic, load/store, branch, NOP, and HALT instructions
 - Native-width arithmetic and memory operations
 - Zero, negative, carry, and overflow flags
-- A machine wrapper that owns virtual RAM and loads program images
-- Unit tests for arithmetic, branching, registers, memory, and bounds checking
-- A GitHub Actions workflow to test the Rust core and check its WebAssembly build
+- A machine wrapper that owns virtual RAM
+- A system bus shared by instruction fetches and data accesses
+- A memory-mapped device interface for future virtual hardware
+- Bus access diagnostics recording sequence, read/write direction, address, and width
+- Automated unit tests and a GitHub Actions build for native Rust and WebAssembly
 
-The ISA is documented as **Draft 0.1**. It is a starting point, not a frozen architecture standard.
+The ISA and physical memory map are both **Draft 0.1**. They are working designs and may change as the hardware is specified.
 
-The browser Power on button still runs the earlier small C-to-WebAssembly message demonstration. The new Rust CPU and machine core are not connected to the browser interface yet. The project does not boot an operating system.
+The browser Power on button still runs the earlier small C-to-WebAssembly message demonstration. The new Rust CPU, RAM, and bus are not connected to the browser interface yet. The project does not boot an operating system.
 
 ## Project structure
 
@@ -28,11 +30,12 @@ The browser Power on button still runs the earlier small C-to-WebAssembly messag
 - `core/boot.c` — source for the initial WebAssembly message demonstration
 - `core/boot-wasm.js` — generated WebAssembly for that demonstration
 - `scripts/build-wasm.sh` — rebuilds the initial C WebAssembly component
-- `core-rust/` — original X8A7 CPU and machine implementation in Rust
-- `docs/X8A7-ISA-v0.1.md` — draft instruction set and machine model
+- `core-rust/` — original X8A7 CPU, RAM-owning machine, and bus implementation
+- `docs/X8A7-ISA-v0.1.md` — draft instruction set
+- `docs/X8A7-MEMORY-MAP-v0.1.md` — draft physical address-space and bus rules
 - `.github/workflows/rust-core.yml` — automated Rust and WebAssembly checks
 
-## Test the Rust machine core
+## Test the Rust machine
 
 Install Rust, then run:
 
@@ -40,7 +43,13 @@ Install Rust, then run:
 cargo test --manifest-path core-rust/Cargo.toml
 ```
 
-Check that the core can compile to WebAssembly:
+Check formatting:
+
+```sh
+cargo fmt --manifest-path core-rust/Cargo.toml -- --check
+```
+
+Check the WebAssembly build:
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -51,15 +60,14 @@ cargo build --manifest-path core-rust/Cargo.toml --release --target wasm32-unkno
 
 Open `index.html` in a modern browser. The generated WebAssembly message component is included locally, so a separate server is not required for this initial demonstration.
 
-## Planned development
+## Next construction stages
 
-1. Review and refine the draft X8A7 instruction set.
+1. Refine the draft X8A7 instruction set and physical address map.
 2. Connect the Rust machine core to the browser through a small WebAssembly interface.
-3. Add a proper memory map and CPU reset/exception behavior.
-4. Design the virtual motherboard and practical 3D hardware viewer.
-5. Implement the virtual HDD, disk activity camera, and persistent virtual disk.
-6. Add optional random hardware events and thermal simulation.
-7. Develop ARM and x86 compatibility modes as separate CPU interpreters.
+3. Add a reset model, exceptions, and a proper memory map for selected devices.
+4. Implement the virtual display, keyboard, timer, and HDD controllers.
+5. Add the practical 3D hardware viewer and HDD activity camera.
+6. Develop ARM and x86 compatibility modes as separate CPU interpreters.
 
 ## Project identity
 
