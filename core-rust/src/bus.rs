@@ -254,13 +254,10 @@ impl Bus for RamBus<'_> {
         let end = start
             .checked_add(output.len())
             .ok_or(BusError::AddressOverflow)?;
-        let source = self
-            .ram
-            .get(start..end)
-            .ok_or(BusError::UnmappedAddress {
-                address,
-                width: output.len(),
-            })?;
+        let source = self.ram.get(start..end).ok_or(BusError::UnmappedAddress {
+            address,
+            width: output.len(),
+        })?;
         output.copy_from_slice(source);
         Ok(())
     }
