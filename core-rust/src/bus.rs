@@ -130,7 +130,11 @@ impl SystemBus {
             }
         }
 
-        self.devices.push(DeviceMapping { base, size, device: Box::new(device) });
+        self.devices.push(DeviceMapping {
+            base,
+            size,
+            device: Box::new(device),
+        });
         self.devices.sort_by_key(|mapping| mapping.base);
         Ok(())
     }
