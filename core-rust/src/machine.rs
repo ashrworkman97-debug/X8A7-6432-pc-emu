@@ -1,7 +1,12 @@
 //! The X8A7 system: CPU, address bus, RAM, and mapped hardware devices.
 
 use crate::bus::{BusDevice, BusError, SystemBus};
+use crate::devices::{
+    Keyboard, SystemTimer, TextConsole, KEYBOARD_BASE, STANDARD_DEVICE_WINDOW_SIZE,
+    SYSTEM_TIMER_BASE, TEXT_CONSOLE_BASE,
+};
 use crate::{Cpu, CpuError, CpuMode, RunOutcome, StepOutcome};
+use core::any::Any;
 use core::fmt;
 
 /// Errors returned while creating or operating a virtual X8A7 machine.
@@ -68,6 +73,30 @@ impl Machine {
         })
     }
 
+    /// Create a machine with the first standard console, keyboard, and timer.
+    pub fn new_with_standard_devices(
+        mode: CpuMode,
+        ram_bytes: usize,
+    ) -> Result<Self, MachineError> {
+        let mut machine = Self::new(mode, ram_bytes)?;
+        machine.map_device(
+            TEXT_CONSOLE_BASE,
+            STANDARD_DEVICE_WINDOW_SIZE,
+            TextConsole::new(),
+        )?;
+        machine.map_device(
+            KEYBOARD_BASE,
+            STANDARD_DEVICE_WINDOW_SIZE,
+            Keyboard::new(),
+        )?;
+        machine.map_device(
+            SYSTEM_TIMER_BASE,
+            STANDARD_DEVICE_WINDOW_SIZE,
+            SystemTimer::new(),
+        )?;
+        Ok(machine)
+    }
+
     /// Copy a program image into RAM starting at physical address zero.
     pub fn load_program(&mut self, image: &[u8]) -> Result<(), MachineError> {
         if image.len() > self.bus.ram().len() {
@@ -94,12 +123,59 @@ impl Machine {
 
     /// Execute one instruction using the complete machine address space.
     pub fn step(&mut self) -> Result<StepOutcome, MachineError> {
-        Ok(self.cpu.step_on_bus(&mut self.bus)?)
+        let was_halted = self.cpu.is_halted();
+        let outcome = self.cpu.step_on_bus(&mut self.bus)?;
+        if !was_halted {
+            self.bus.tick_devices();
+        }
+        Ok(outcome)
     }
 
     /// Run until HALT or until max_steps have been executed.
     pub fn run_until_halt(&mut self, max_steps: usize) -> Result<RunOutcome, MachineError> {
-        Ok(self.cpu.run_on_bus(&mut self.bus, max_steps)?)
+        if self.cpu.is_halted() {
+            return Ok(RunOutcome::Halted { steps: 0 });
+        }
+
+        for steps in 0..max_steps {
+            if self.step()? == StepOutcome::Halted {
+                return Ok(RunOutcome::Halted { steps: steps + 1 });
+            }
+        }
+
+        Ok(RunOutcome::StepLimitReached { steps: max_steps })
+    }
+
+    /// Borrow a mapped device using its base address and concrete Rust type.
+    #[must_use]
+    pub fn device<T: Any>(&self, base: u64) -> Option<&T> {
+        self.bus.device(base)
+    }
+
+    /// Mutably borrow a mapped device using its base address and concrete type.
+    #[must_use]
+    pub fn device_mut<T: Any>(&mut self, base: u64) -> Option<&mut T> {
+        self.bus.device_mut(base)
+    }
+
+    #[must_use]
+    pub fn console(&self) -> Option<&TextConsole> {
+        self.device(TEXT_CONSOLE_BASE)
+    }
+
+    #[must_use]
+    pub fn console_mut(&mut self) -> Option<&mut TextConsole> {
+        self.device_mut(TEXT_CONSOLE_BASE)
+    }
+
+    #[must_use]
+    pub fn keyboard_mut(&mut self) -> Option<&mut Keyboard> {
+        self.device_mut(KEYBOARD_BASE)
+    }
+
+    #[must_use]
+    pub fn timer(&self) -> Option<&SystemTimer> {
+        self.device(SYSTEM_TIMER_BASE)
     }
 
     #[must_use]
@@ -137,6 +213,7 @@ impl Machine {
 mod tests {
     use super::*;
     use crate::isa::{encode_halt, encode_i21, encode_memory, encode_rrr, Opcode};
+    use crate::devices::{KEYBOARD_BASE, SYSTEM_TIMER_BASE};
 
     #[test]
     fn machine_owns_ram_and_runs_a_program_through_the_bus() {
@@ -178,6 +255,14 @@ mod tests {
     }
 
     impl BusDevice for ScratchDevice {
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+
+        fn as_any_mut(&mut self) -> &mut dyn Any {
+            self
+        }
+
         fn read(&mut self, offset: u64, output: &mut [u8]) -> Result<(), u32> {
             let start = usize::try_from(offset).map_err(|_| 1_u32)?;
             let end = start.checked_add(output.len()).ok_or(1_u32)?;
@@ -222,4 +307,77 @@ mod tests {
             assert_eq!(machine.bus().access_count(), 7);
         }
     }
-}
+    #[test]
+    fn standard_console_receives_output_from_cpu_store_word() {
+        for mode in [CpuMode::Bits32, CpuMode::Bits64] {
+            let program = [
+                encode_i21(Opcode::MovHi, 1, 0xFFFF).to_le_bytes(),
+                encode_i21(Opcode::MovI, 2, b'A' as i32).to_le_bytes(),
+                encode_memory(Opcode::StoreW, 2, 1, 0).to_le_bytes(),
+                encode_halt().to_le_bytes(),
+            ]
+            .concat();
+
+            let mut machine =
+                Machine::new_with_standard_devices(mode, 128).expect("machine setup");
+            machine.load_program(&program).expect("program fits");
+
+            assert_eq!(
+                machine.run_until_halt(10),
+                Ok(RunOutcome::Halted { steps: 4 })
+            );
+            assert_eq!(machine.console().unwrap().output(), b"A");
+            assert_eq!(machine.timer().unwrap().ticks(), 4);
+        }
+    }
+
+    #[test]
+    fn keyboard_input_is_read_by_the_cpu_through_the_bus() {
+        let program = [
+            encode_i21(Opcode::MovHi, 1, 0xFFFF).to_le_bytes(),
+            encode_i21(Opcode::MovI, 2, 0x1000).to_le_bytes(),
+            encode_rrr(Opcode::Add, 1, 1, 2).to_le_bytes(),
+            encode_memory(Opcode::LoadW, 3, 1, 0).to_le_bytes(),
+            encode_halt().to_le_bytes(),
+        ]
+        .concat();
+
+        let mut machine =
+            Machine::new_with_standard_devices(CpuMode::Bits32, 128).expect("machine setup");
+        machine.keyboard_mut().unwrap().push_bytes(b"K");
+        machine.load_program(&program).expect("program fits");
+
+        assert_eq!(
+            machine.run_until_halt(10),
+            Ok(RunOutcome::Halted { steps: 5 })
+        );
+        assert_eq!(machine.cpu().register(3), Some(b'K' as u64));
+        assert_eq!(machine.keyboard_mut().unwrap().queued_bytes(), 0);
+    }
+
+    #[test]
+    fn timer_counts_completed_instructions_deterministically() {
+        let program = [
+            encode_i21(Opcode::MovHi, 1, 0xFFFF).to_le_bytes(),
+            encode_i21(Opcode::MovI, 2, 0x2000).to_le_bytes(),
+            encode_rrr(Opcode::Add, 1, 1, 2).to_le_bytes(),
+            encode_memory(Opcode::LoadW, 3, 1, 0).to_le_bytes(),
+            encode_halt().to_le_bytes(),
+        ]
+        .concat();
+
+        let mut machine =
+            Machine::new_with_standard_devices(CpuMode::Bits64, 128).expect("machine setup");
+        machine.load_program(&program).expect("program fits");
+
+        assert_eq!(
+            machine.run_until_halt(10),
+            Ok(RunOutcome::Halted { steps: 5 })
+        );
+        assert_eq!(machine.cpu().register(3), Some(3));
+        assert_eq!(machine.timer().unwrap().ticks(), 5);
+        assert_eq!(machine.device::<SystemTimer>(SYSTEM_TIMER_BASE).unwrap().ticks(), 5);
+        assert_eq!(machine.device::<Keyboard>(KEYBOARD_BASE).unwrap().queued_bytes(), 0);
+    }
+}}
+
