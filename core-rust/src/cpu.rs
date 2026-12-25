@@ -176,6 +176,10 @@ impl Cpu {
                 let immediate = sign_extend(instruction & 0x001F_FFFF, 21) as u64;
                 self.write_register(first_register, immediate);
             }
+            Opcode::MovHi => {
+                let immediate = sign_extend(instruction & 0x001F_FFFF, 21) as u64;
+                self.write_register(first_register, immediate << 16);
+            }
             Opcode::Mov => {
                 let value = self.registers[second_register as usize];
                 self.write_register(first_register, value);
