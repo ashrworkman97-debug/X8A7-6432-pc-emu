@@ -95,7 +95,9 @@ mod tests {
     #[test]
     fn console_accepts_text_and_ignores_store_word_padding() {
         let mut console = TextConsole::new();
-        console.write(0, &[b'X', b'8', b'A', b'7', 0, 0, 0, 0]).unwrap();
+        console
+            .write(0, &[b'X', b'8', b'A', b'7', 0, 0, 0, 0])
+            .unwrap();
         assert_eq!(console.output(), b"X8A7");
         assert_eq!(console.output_text(), "X8A7");
         assert_eq!(console.write_count(), 1);
