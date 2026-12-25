@@ -3,37 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101820">
+  <meta name="theme-color" content="#eceff1">
   <title>X8A7-6432 PC Emulator</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; background:#0b1118; color:#e8f0f7; }
-    * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; padding:24px; background:radial-gradient(ellipse at top,#1a2b3c 0,#0b1118 60%); }
-    main { max-width:1000px; margin:0 auto; }
-    header { margin-bottom:22px; }
-    .eyebrow { color:#78c7ff; letter-spacing:.16em; font-size:.75rem; font-weight:700; }
-    h1 { margin:.35rem 0; font-size:clamp(2rem,5vw,3.4rem); letter-spacing:.04em; }
-    .subtitle { color:#9fb2c4; }
-    .layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(250px,1fr); gap:18px; }
-    .panel { background:#111c27; border:1px solid #2a3d50; border-radius:14px; padding:20px; box-shadow:0 12px 35px #0005; }
-    .screen { min-height:330px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; background:#05090d; border:2px solid #33485b; border-radius:9px; padding:24px; font-family:ui-monospace,monospace; }
-    .screen h2 { color:#83d1ff; font-size:clamp(1.5rem,4vw,2.5rem); margin:0 0 8px; }
-    .screen p { color:#a9bac8; }
-    .screen .status { color:#8df0ae; margin-top:18px; }
-    .controls { display:grid; gap:14px; }
-    label { display:block; color:#b9c9d7; font-size:.9rem; margin-bottom:6px; }
-    select,input[type=range] { width:100%; }
-    select { padding:10px; border-radius:8px; background:#0b131c; border:1px solid #3a5064; color:#fff; }
-    button { border:0; border-radius:8px; padding:11px 16px; font-weight:700; cursor:pointer; background:#65c5ff; color:#07121b; }
-    button.secondary { background:#26394a; color:#e8f0f7; border:1px solid #40566b; }
-    button:disabled { opacity:.5; cursor:not-allowed; }
-    .button-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
-    .stat { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid #263746; padding:9px 0; color:#aebfcd; }
-    .stat strong { color:#f0f6fb; }
-    .achievement { display:none; margin-top:14px; padding:13px; border:1px solid #b78b39; border-radius:9px; background:#332811; color:#ffdc8a; }
-    .achievement.show { display:block; }
-    .small { color:#8398aa; font-size:.82rem; line-height:1.5; }
-    @media(max-width:720px) { body{padding:14px} .layout{grid-template-columns:1fr} }
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #eceff1;
+      color: #202124;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 28px; background: #eceff1; }
+    main { max-width: 1000px; margin: 0 auto; }
+    header { margin-bottom: 22px; }
+    .eyebrow { color: #5f6368; letter-spacing: .08em; font-size: .75rem; font-weight: 700; }
+    h1 { margin: .35rem 0; font-size: clamp(2rem, 5vw, 3.4rem); letter-spacing: .01em; }
+    .subtitle { color: #5f6368; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr); gap: 18px; }
+    .panel { background: #fff; border: 1px solid #c7cbd0; border-radius: 6px; padding: 20px; }
+    .screen {
+      min-height: 330px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      text-align: left;
+      background: #050505;
+      border: 2px solid #555b61;
+      border-radius: 3px;
+      padding: 22px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      color: #e5e5e5;
+    }
+    .screen-title { color: #fff; font-size: 1rem; font-weight: 700; margin-bottom: 18px; }
+    .screen-output {
+      flex: 1;
+      min-height: 190px;
+      color: #e5e5e5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.6;
+      font-size: .95rem;
+    }
+    .screen-status { color: #a7d6a7; font-size: .8rem; margin-top: 18px; }
+    .controls { display: grid; gap: 14px; }
+    label { display: block; color: #42464a; font-size: .9rem; margin-bottom: 6px; }
+    select, input[type=range] { width: 100%; }
+    select { padding: 10px; border-radius: 4px; background: #fff; border: 1px solid #aeb4ba; color: #202124; }
+    button {
+      border: 1px solid #9da4aa;
+      border-radius: 4px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #e4e7ea;
+      color: #202124;
+    }
+    button:hover:not(:disabled) { background: #d8dde1; }
+    button.secondary { background: #f5f6f7; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .button-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .stat { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e1e4e7; padding: 9px 0; color: #555b61; }
+    .stat strong { color: #202124; text-align: right; }
+    .achievement { display: none; margin-top: 14px; padding: 13px; border: 1px solid #b78b39; border-radius: 4px; background: #fff8e6; color: #5a4216; }
+    .achievement.show { display: block; }
+    .small { color: #62686e; font-size: .82rem; line-height: 1.5; }
+    @media(max-width: 720px) { body { padding: 14px; } .layout { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -46,16 +80,16 @@
 
   <div class="layout">
     <section class="panel">
-      <div class="screen" id="screen" aria-live="polite">
-        <h2>X8A7 SYSTEM</h2>
-        <p>Virtual computer is powered off.</p>
-        <div class="status">READY FOR POWER ON</div>
+      <div class="screen" aria-live="polite">
+        <div class="screen-title">X8A7 SYSTEM OUTPUT</div>
+        <div class="screen-output" id="screenOutput">Power is off.</div>
+        <div class="screen-status" id="screenStatus">READY FOR POWER ON</div>
       </div>
       <div class="button-row">
         <button id="powerButton">Power on</button>
         <button id="resetButton" class="secondary" disabled>Reset</button>
       </div>
-      <p class="small">This is the first interface prototype. The custom X8A7 CPU, disk controller, and hardware simulation will be built in later milestones.</p>
+      <p class="small">Power-on now executes a compiled WebAssembly component. This is a first runtime test, not a working CPU or operating system yet.</p>
     </section>
 
     <aside class="panel">
@@ -86,16 +120,20 @@
   </div>
   <p class="small">X8A7-6432 is an original emulator project. No QEMU, Bochs, DOSBox, or other prebuilt emulation engine is used.</p>
 </main>
+
+<script src="core/boot-wasm.js"></script>
 <script>
-  const screen = document.getElementById('screen');
+  const screenOutput = document.getElementById('screenOutput');
+  const screenStatus = document.getElementById('screenStatus');
   const powerButton = document.getElementById('powerButton');
   const resetButton = document.getElementById('resetButton');
-  const architecture = document.getElementById('architecture');
   const ram = document.getElementById('ram');
   const ramValue = document.getElementById('ramValue');
   const machineState = document.getElementById('machineState');
   const achievement = document.getElementById('achievement');
+
   let poweredOn = false;
+  let coreInstance = null;
 
   function updateRam() {
     const mb = Number(ram.value);
@@ -106,30 +144,72 @@
     }
   }
 
-  function boot() {
+  async function boot() {
+    if (poweredOn) return;
+
     poweredOn = true;
-    const cpu = architecture.value;
-    const memory = ramValue.textContent;
-    machineState.textContent = 'Running';
-    screen.innerHTML = '<h2>X8A7 FIRMWARE</h2><p>Initializing virtual hardware...</p><div class="status">CPU: ' + cpu + ' · RAM: ' + memory + '</div><p>Boot sequence complete. Operating system not installed.</p>';
     powerButton.disabled = true;
     resetButton.disabled = false;
+    machineState.textContent = 'Starting';
+    screenOutput.textContent = '';
+    screenStatus.textContent = 'STARTING WEBASSEMBLY CORE...';
+
+    try {
+      if (!window.WebAssembly) throw new Error('This browser does not support WebAssembly.');
+      if (!window.X8A7_BOOT_WASM_BASE64) throw new Error('The X8A7 WebAssembly module was not loaded.');
+
+      const binary = Uint8Array.from(
+        atob(window.X8A7_BOOT_WASM_BASE64),
+        character => character.charCodeAt(0)
+      );
+
+      const imports = {
+        env: {
+          print_line(pointer, length) {
+            if (!coreInstance) throw new Error('The X8A7 core memory is not ready.');
+            const bytes = new Uint8Array(coreInstance.exports.memory.buffer, pointer, length);
+            const message = new TextDecoder().decode(bytes);
+            screenOutput.textContent += message;
+          }
+        }
+      };
+
+      const result = await WebAssembly.instantiate(binary, imports);
+      coreInstance = result.instance;
+      coreInstance.exports.x8a7_power_on();
+
+      machineState.textContent = 'Powered on (boot test)';
+      screenStatus.textContent = 'POWER ON · BOOT TEST ONLY';
+    } catch (error) {
+      screenOutput.textContent = 'WebAssembly startup failed: ' + error.message;
+      screenStatus.textContent = 'STARTUP ERROR';
+      machineState.textContent = 'Boot failed';
+      poweredOn = false;
+      powerButton.disabled = false;
+      resetButton.disabled = true;
+    }
   }
 
   function reset() {
     poweredOn = false;
+    coreInstance = null;
     machineState.textContent = 'Powered off';
-    screen.innerHTML = '<h2>X8A7 SYSTEM</h2><p>Virtual computer is powered off.</p><div class="status">READY FOR POWER ON</div>';
+    screenOutput.textContent = 'Power is off.';
+    screenStatus.textContent = 'READY FOR POWER ON';
     powerButton.disabled = false;
     resetButton.disabled = true;
   }
 
   ram.addEventListener('input', updateRam);
-  powerButton.addEventListener('click', boot);
+  powerButton.addEventListener('click', () => { void boot(); });
   resetButton.addEventListener('click', reset);
+
   try {
-    if (localStorage.getItem('x8a7-achievement-better-device') === 'unlocked') achievement.classList.add('show');
+    if (localStorage.getItem('x8a7-achievement-better-device') === 'unlocked') {
+      achievement.classList.add('show');
+    }
   } catch {}
+
   updateRam();
 </script>
 </body>
