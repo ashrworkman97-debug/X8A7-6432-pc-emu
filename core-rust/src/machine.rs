@@ -6,8 +6,13 @@ use core::fmt;
 /// Errors returned while creating or operating a virtual X8A7 machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MachineError {
-    RamAllocationFailed { requested_bytes: usize },
-    ProgramTooLarge { image_bytes: usize, ram_bytes: usize },
+    RamAllocationFailed {
+        requested_bytes: usize,
+    },
+    ProgramTooLarge {
+        image_bytes: usize,
+        ram_bytes: usize,
+    },
     Cpu(CpuError),
 }
 
