@@ -1,5 +1,6 @@
 //! A small, deterministic interpreter for the draft X8A7 v0.1 ISA.
 
+use crate::bus::{Bus, BusError, RamBus};
 use crate::isa::{Opcode, INSTRUCTION_BYTES};
 use core::fmt;
 
@@ -57,6 +58,7 @@ pub enum CpuError {
     UnalignedProgramCounter(u64),
     AddressOverflow,
     MemoryAccessOutOfBounds { address: u64, width: usize },
+    BusFault(BusError),
 }
 
 impl fmt::Display for CpuError {
@@ -69,8 +71,9 @@ impl fmt::Display for CpuError {
             Self::AddressOverflow => formatter.write_str("X8A7 address calculation overflowed"),
             Self::MemoryAccessOutOfBounds { address, width } => write!(
                 formatter,
-                "memory access at 0x{address:X} ({width} bytes) is outside virtual RAM"
+                "memory access at 0x{address:X} ({width} bytes) is outside mapped memory"
             ),
+            Self::BusFault(error) => write!(formatter, "{error}"),
         }
     }
 }
@@ -129,8 +132,14 @@ impl Cpu {
         self.registers.get(index as usize).copied()
     }
 
-    /// Fetch and execute one instruction from virtual RAM.
+    /// Fetch and execute one instruction from a plain RAM slice.
     pub fn step(&mut self, ram: &mut [u8]) -> Result<StepOutcome, CpuError> {
+        let mut bus = RamBus::new(ram);
+        self.step_on_bus(&mut bus)
+    }
+
+    /// Fetch and execute one instruction using the machine's address bus.
+    pub fn step_on_bus<B: Bus>(&mut self, bus: &mut B) -> Result<StepOutcome, CpuError> {
         if self.halted {
             return Ok(StepOutcome::Halted);
         }
@@ -140,22 +149,10 @@ impl Cpu {
         }
 
         let instruction_address = self.program_counter;
-        let start = usize::try_from(instruction_address).map_err(|_| CpuError::AddressOverflow)?;
-        let end = start
-            .checked_add(INSTRUCTION_BYTES as usize)
-            .ok_or(CpuError::AddressOverflow)?;
-        let instruction_bytes = ram
-            .get(start..end)
-            .ok_or(CpuError::MemoryAccessOutOfBounds {
-                address: instruction_address,
-                width: INSTRUCTION_BYTES as usize,
-            })?;
-        let instruction = u32::from_le_bytes([
-            instruction_bytes[0],
-            instruction_bytes[1],
-            instruction_bytes[2],
-            instruction_bytes[3],
-        ]);
+        let mut instruction_bytes = [0_u8; INSTRUCTION_BYTES as usize];
+        bus.read(instruction_address, &mut instruction_bytes)
+            .map_err(map_bus_error)?;
+        let instruction = u32::from_le_bytes(instruction_bytes);
 
         let next_pc = self
             .program_counter
@@ -222,7 +219,7 @@ impl Cpu {
                 let base = self.registers[second_register as usize];
                 let offset = (instruction as u16 as i16) as i64;
                 let address = add_signed_offset(base, offset)?;
-                let value = read_native_word(ram, address, self.mode.word_bytes())?;
+                let value = read_native_word(bus, address, self.mode.word_bytes())?;
                 self.write_register(first_register, value);
             }
             Opcode::StoreW => {
@@ -230,7 +227,7 @@ impl Cpu {
                 let value = self.registers[first_register as usize];
                 let offset = (instruction as u16 as i16) as i64;
                 let address = add_signed_offset(base, offset)?;
-                write_native_word(ram, address, self.mode.word_bytes(), value)?;
+                write_native_word(bus, address, self.mode.word_bytes(), value)?;
             }
             Opcode::Jump => {
                 let offset = sign_extend(instruction & 0x03FF_FFFF, 26);
@@ -254,14 +251,24 @@ impl Cpu {
         Ok(StepOutcome::Executed)
     }
 
-    /// Execute at most max_steps instructions, stopping early on HALT.
+    /// Execute instructions against plain RAM, stopping at HALT or the step limit.
     pub fn run_until_halt(
         &mut self,
         ram: &mut [u8],
         max_steps: usize,
     ) -> Result<RunOutcome, CpuError> {
+        let mut bus = RamBus::new(ram);
+        self.run_on_bus(&mut bus, max_steps)
+    }
+
+    /// Execute instructions using the machine's full address bus.
+    pub fn run_on_bus<B: Bus>(
+        &mut self,
+        bus: &mut B,
+        max_steps: usize,
+    ) -> Result<RunOutcome, CpuError> {
         for steps in 0..max_steps {
-            if self.step(ram)? == StepOutcome::Halted {
+            if self.step_on_bus(bus)? == StepOutcome::Halted {
                 return Ok(RunOutcome::Halted { steps: steps + 1 });
             }
         }
@@ -314,32 +321,30 @@ fn add_signed_offset(base: u64, offset: i64) -> Result<u64, CpuError> {
     .ok_or(CpuError::AddressOverflow)
 }
 
-fn read_native_word(ram: &[u8], address: u64, width: usize) -> Result<u64, CpuError> {
-    let start = usize::try_from(address).map_err(|_| CpuError::AddressOverflow)?;
-    let end = start.checked_add(width).ok_or(CpuError::AddressOverflow)?;
-    let bytes = ram
-        .get(start..end)
-        .ok_or(CpuError::MemoryAccessOutOfBounds { address, width })?;
+fn map_bus_error(error: BusError) -> CpuError {
+    match error {
+        BusError::UnmappedAddress { address, width } => {
+            CpuError::MemoryAccessOutOfBounds { address, width }
+        }
+        other => CpuError::BusFault(other),
+    }
+}
 
+fn read_native_word<B: Bus>(bus: &mut B, address: u64, width: usize) -> Result<u64, CpuError> {
     let mut native_bytes = [0_u8; 8];
-    native_bytes[..width].copy_from_slice(bytes);
+    bus.read(address, &mut native_bytes[..width])
+        .map_err(map_bus_error)?;
     Ok(u64::from_le_bytes(native_bytes))
 }
 
-fn write_native_word(
-    ram: &mut [u8],
+fn write_native_word<B: Bus>(
+    bus: &mut B,
     address: u64,
     width: usize,
     value: u64,
 ) -> Result<(), CpuError> {
-    let start = usize::try_from(address).map_err(|_| CpuError::AddressOverflow)?;
-    let end = start.checked_add(width).ok_or(CpuError::AddressOverflow)?;
-    let destination = ram
-        .get_mut(start..end)
-        .ok_or(CpuError::MemoryAccessOutOfBounds { address, width })?;
-
-    destination.copy_from_slice(&value.to_le_bytes()[..width]);
-    Ok(())
+    bus.write(address, &value.to_le_bytes()[..width])
+        .map_err(map_bus_error)
 }
 
 #[cfg(test)]
