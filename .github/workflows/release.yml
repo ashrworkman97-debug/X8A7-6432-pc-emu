@@ -1,0 +1,79 @@
+name: Build and publish X8A7 release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (for example v0.1.0)
+        required: true
+        default: v0.1.0
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust and WebAssembly target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path core-rust/Cargo.toml -- --check
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path core-rust/Cargo.toml
+
+      - name: Build WebAssembly core
+        run: cargo build --manifest-path core-rust/Cargo.toml --release --target wasm32-unknown-unknown
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path core-rust/Cargo.toml --all-targets -- -D warnings
+
+      - name: Assemble browser package
+        shell: bash
+        run: |
+          mkdir -p release-package
+          cp index.html README.md release-package/
+          cp core-rust/target/wasm32-unknown-unknown/release/x8a7_core.wasm release-package/
+          cat > release-package/START-HERE.txt <<'EOF'
+          X8A7-6432 PC Emulator
+
+          1. Keep index.html and x8a7_core.wasm in the same folder.
+          2. Serve this folder over HTTP (do not open index.html as file://).
+          3. Open the served page in a WebAssembly-capable browser.
+          4. Choose X8A7-32 or X8A7-64 and press Power on.
+
+          This is an early machine bring-up release, not an operating-system boot.
+          The RAM slider is currently a setup display and does not change guest RAM.
+          ARM and x86 modes are planned and are not implemented in this build.
+          EOF
+          cd release-package
+          zip -r ../X8A7-${{ inputs.version }}-browser.zip .
+          cd ..
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}
+          name: X8A7-6432 ${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: true
+          generate_release_notes: false
+          body: |
+            First browser bring-up release of X8A7-6432.
+
+            Includes the browser interface and the Rust/WebAssembly X8A7 machine core. The guest program runs on the custom X8A7 CPU and writes to the virtual text console.
+
+            This is an early development release, not an operating-system boot. ARM and x86 compatibility modes, configurable guest RAM, virtual HDD, and the 3D hardware viewer are not implemented yet.
+          files: |
+            X8A7-${{ inputs.version }}-browser.zip
+            core-rust/target/wasm32-unknown-unknown/release/x8a7_core.wasm
