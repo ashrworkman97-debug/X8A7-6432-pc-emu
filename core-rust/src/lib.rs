@@ -5,5 +5,7 @@
 
 pub mod cpu;
 pub mod isa;
+pub mod machine;
 
 pub use cpu::{Cpu, CpuError, CpuFlags, CpuMode, RunOutcome, StepOutcome};
+pub use machine::{Machine, MachineError};
