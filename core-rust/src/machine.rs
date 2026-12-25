@@ -136,7 +136,6 @@ impl Machine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bus::Bus;
     use crate::isa::{encode_halt, encode_i21, encode_memory, encode_rrr, Opcode};
 
     #[test]
