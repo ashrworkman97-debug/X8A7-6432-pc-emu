@@ -6,48 +6,57 @@ An original browser-based computer emulator project. The long-term goal is to cr
 
 ## Current status
 
-The first power-on test now executes a small compiled WebAssembly component:
+The repository now has the first draft of the actual X8A7 machine foundation:
 
-- The Power on button instantiates the WebAssembly module.
-- The module calls the browser's `print_line` host function.
-- The message is written into the output area as text returned from WebAssembly, not as HTML markup.
-- Reset returns the interface to the powered-off state.
-- X8A7-32 and X8A7-64 native architecture choices
-- ARM and x86 compatibility choices (planned; not implemented yet)
-- Adjustable virtual RAM setting
-- A persistent achievement for allocating more than 1 GB of configured virtual RAM
+- A Rust CPU interpreter for the draft X8A7-32 and X8A7-64 instruction sets
+- 32 integer registers, with r0 hardwired to zero
+- A byte-addressed program counter and 32-bit instruction words
+- Arithmetic, logic, load/store, branch, NOP, and HALT instructions
+- Native-width arithmetic and memory operations
+- Zero, negative, carry, and overflow flags
+- A machine wrapper that owns virtual RAM and loads program images
+- Unit tests for arithmetic, branching, registers, memory, and bounds checking
+- A GitHub Actions workflow to test the Rust core and check its WebAssembly build
 
-The boot-message component is written in C and compiled to WebAssembly. It is only a first runtime demonstration: **the custom X8A7 CPU, instruction interpreter, real virtual RAM, disk controller, and operating system boot process do not exist yet.** The message is not an operating system boot log.
+The ISA is documented as **Draft 0.1**. It is a starting point, not a frozen architecture standard.
+
+The browser Power on button still runs the earlier small C-to-WebAssembly message demonstration. The new Rust CPU and machine core are not connected to the browser interface yet. The project does not boot an operating system.
 
 ## Project structure
 
-- `index.html` — browser interface and power/reset controls
-- `core/boot.c` — source for the first WebAssembly power-on component
-- `core/boot-wasm.js` — generated WebAssembly bytes, loaded by the browser
-- `scripts/build-wasm.sh` — rebuilds the WebAssembly component with Clang
+- `index.html` — browser interface and first power-on demonstration
+- `core/boot.c` — source for the initial WebAssembly message demonstration
+- `core/boot-wasm.js` — generated WebAssembly for that demonstration
+- `scripts/build-wasm.sh` — rebuilds the initial C WebAssembly component
+- `core-rust/` — original X8A7 CPU and machine implementation in Rust
+- `docs/X8A7-ISA-v0.1.md` — draft instruction set and machine model
+- `.github/workflows/rust-core.yml` — automated Rust and WebAssembly checks
 
-## Rebuild the WebAssembly component
+## Test the Rust machine core
 
-A Clang installation with the WebAssembly 32-bit target and `wasm-ld` is required.
-
-From the repository root, run:
+Install Rust, then run:
 
 ```sh
-sh scripts/build-wasm.sh
+cargo test --manifest-path core-rust/Cargo.toml
 ```
 
-This regenerates `core/boot-wasm.js` from `core/boot.c`.
+Check that the core can compile to WebAssembly:
 
-## Run it
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --manifest-path core-rust/Cargo.toml --release --target wasm32-unknown-unknown
+```
 
-Open `index.html` in a modern browser. The generated WebAssembly module is included through a local JavaScript file, so a separate server is not required for this initial test.
+## Run the browser demonstration
+
+Open `index.html` in a modern browser. The generated WebAssembly message component is included locally, so a separate server is not required for this initial demonstration.
 
 ## Planned development
 
-1. Define the X8A7 instruction set and CPU registers.
-2. Build the native X8A7-32 and X8A7-64 CPU interpreters, with Rust/WebAssembly considered for the core.
-3. Connect CPU execution to virtual RAM and virtual devices.
-4. Design the virtual motherboard and 3D hardware viewer.
+1. Review and refine the draft X8A7 instruction set.
+2. Connect the Rust machine core to the browser through a small WebAssembly interface.
+3. Add a proper memory map and CPU reset/exception behavior.
+4. Design the virtual motherboard and practical 3D hardware viewer.
 5. Implement the virtual HDD, disk activity camera, and persistent virtual disk.
 6. Add optional random hardware events and thermal simulation.
 7. Develop ARM and x86 compatibility modes as separate CPU interpreters.
@@ -57,5 +66,5 @@ Open `index.html` in a modern browser. The generated WebAssembly module is inclu
 - Project: X8A7-6432
 - Repository: X8A7-6432-pc-emu
 - Platform: Browser
-- Interface: HTML, CSS, and JavaScript
-- First compiled runtime component: C to WebAssembly
+- Interface: HTML, CSS, and TypeScript/JavaScript
+- Machine core: Rust, compiled for native tests and WebAssembly
