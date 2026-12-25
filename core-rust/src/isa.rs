@@ -82,14 +82,8 @@ pub const fn encode_jump(byte_offset: i32) -> u32 {
 
 /// Encode JUMP-ZERO or JUMP-NOT-ZERO with a signed 16-bit byte offset.
 #[must_use]
-pub const fn encode_conditional_branch(
-    opcode: Opcode,
-    register: u8,
-    byte_offset: i16,
-) -> u32 {
-    ((opcode as u32) << 26)
-        | (((register as u32) & 0x1F) << 21)
-        | (byte_offset as u16 as u32)
+pub const fn encode_conditional_branch(opcode: Opcode, register: u8, byte_offset: i16) -> u32 {
+    ((opcode as u32) << 26) | (((register as u32) & 0x1F) << 21) | (byte_offset as u16 as u32)
 }
 
 /// Encode the no-operation instruction.
