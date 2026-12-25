@@ -5,9 +5,14 @@
 
 pub mod bus;
 pub mod cpu;
+pub mod devices;
 pub mod isa;
 pub mod machine;
 
 pub use bus::{Bus, BusAccess, BusAccessKind, BusDevice, BusError, RamBus, SystemBus};
 pub use cpu::{Cpu, CpuError, CpuFlags, CpuMode, RunOutcome, StepOutcome};
+pub use devices::{
+    Keyboard, SystemTimer, TextConsole, KEYBOARD_BASE, STANDARD_DEVICE_WINDOW_SIZE,
+    SYSTEM_TIMER_BASE, TEXT_CONSOLE_BASE,
+};
 pub use machine::{Machine, MachineError};
