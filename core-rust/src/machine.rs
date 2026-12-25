@@ -379,5 +379,4 @@ mod tests {
         assert_eq!(machine.device::<SystemTimer>(SYSTEM_TIMER_BASE).unwrap().ticks(), 5);
         assert_eq!(machine.device::<Keyboard>(KEYBOARD_BASE).unwrap().queued_bytes(), 0);
     }
-}}
-
+}
