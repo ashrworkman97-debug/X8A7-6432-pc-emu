@@ -144,12 +144,12 @@ impl Cpu {
         let end = start
             .checked_add(INSTRUCTION_BYTES as usize)
             .ok_or(CpuError::AddressOverflow)?;
-        let instruction_bytes = ram.get(start..end).ok_or(
-            CpuError::MemoryAccessOutOfBounds {
+        let instruction_bytes = ram
+            .get(start..end)
+            .ok_or(CpuError::MemoryAccessOutOfBounds {
                 address: instruction_address,
                 width: INSTRUCTION_BYTES as usize,
-            },
-        )?;
+            })?;
         let instruction = u32::from_le_bytes([
             instruction_bytes[0],
             instruction_bytes[1],
@@ -317,10 +317,9 @@ fn add_signed_offset(base: u64, offset: i64) -> Result<u64, CpuError> {
 fn read_native_word(ram: &[u8], address: u64, width: usize) -> Result<u64, CpuError> {
     let start = usize::try_from(address).map_err(|_| CpuError::AddressOverflow)?;
     let end = start.checked_add(width).ok_or(CpuError::AddressOverflow)?;
-    let bytes = ram.get(start..end).ok_or(CpuError::MemoryAccessOutOfBounds {
-        address,
-        width,
-    })?;
+    let bytes = ram
+        .get(start..end)
+        .ok_or(CpuError::MemoryAccessOutOfBounds { address, width })?;
 
     let mut native_bytes = [0_u8; 8];
     native_bytes[..width].copy_from_slice(bytes);
@@ -445,7 +444,10 @@ mod tests {
                 Ok(RunOutcome::Halted { steps: 5 })
             );
             assert_eq!(cpu.register(3), Some(0x12345));
-            assert_eq!(&ram[64..64 + expected_width], &0x12345_u64.to_le_bytes()[..expected_width]);
+            assert_eq!(
+                &ram[64..64 + expected_width],
+                &0x12345_u64.to_le_bytes()[..expected_width]
+            );
         }
     }
 
