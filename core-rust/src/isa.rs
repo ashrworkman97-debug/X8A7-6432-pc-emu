@@ -21,6 +21,7 @@ pub enum Opcode {
     Jump = 0x0B,
     JumpZero = 0x0C,
     JumpNotZero = 0x0D,
+    MovHi = 0x0E,
 }
 
 impl TryFrom<u8> for Opcode {
@@ -42,6 +43,7 @@ impl TryFrom<u8> for Opcode {
             0x0B => Self::Jump,
             0x0C => Self::JumpZero,
             0x0D => Self::JumpNotZero,
+            0x0E => Self::MovHi,
             other => return Err(other),
         };
         Ok(opcode)
