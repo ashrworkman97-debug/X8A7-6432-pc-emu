@@ -3,6 +3,7 @@
 //! RAM occupies the low address range. Memory-mapped devices can be registered
 //! at non-overlapping physical address ranges as the virtual hardware grows.
 
+use core::any::Any;
 use core::fmt;
 
 /// The kind of access recorded by the system bus.
@@ -58,9 +59,15 @@ impl std::error::Error for BusError {}
 ///
 /// Device offsets are relative to the device's mapped base address. The device
 /// owns the meaning and side effects of its registers.
-pub trait BusDevice {
+pub trait BusDevice: Any {
     fn read(&mut self, offset: u64, output: &mut [u8]) -> Result<(), u32>;
     fn write(&mut self, offset: u64, input: &[u8]) -> Result<(), u32>;
+
+    /// Advance the device by one successfully completed CPU instruction.
+    fn tick(&mut self) {}
+
+    fn as_any(&self) -> &dyn Any;
+    fn as_any_mut(&mut self) -> &mut dyn Any;
 }
 
 /// Interface used by the CPU to fetch instructions and access data.
@@ -157,6 +164,35 @@ impl SystemBus {
     #[must_use]
     pub const fn last_access(&self) -> Option<BusAccess> {
         self.last_access
+    }
+
+    /// Borrow a mapped device by its base address and concrete Rust type.
+    #[must_use]
+    pub fn device<T: Any>(&self, base: u64) -> Option<&T> {
+        self.devices
+            .iter()
+            .find(|mapping| mapping.base == base)?
+            .device
+            .as_any()
+            .downcast_ref::<T>()
+    }
+
+    /// Mutably borrow a mapped device by its base address and concrete type.
+    #[must_use]
+    pub fn device_mut<T: Any>(&mut self, base: u64) -> Option<&mut T> {
+        self.devices
+            .iter_mut()
+            .find(|mapping| mapping.base == base)?
+            .device
+            .as_any_mut()
+            .downcast_mut::<T>()
+    }
+
+    /// Advance every mapped device by one completed CPU instruction.
+    pub fn tick_devices(&mut self) {
+        for mapping in &mut self.devices {
+            mapping.device.tick();
+        }
     }
 
     fn record_access(&mut self, kind: BusAccessKind, address: u64, width: usize) {
@@ -293,6 +329,14 @@ mod tests {
     }
 
     impl BusDevice for TestDevice {
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+
+        fn as_any_mut(&mut self) -> &mut dyn Any {
+            self
+        }
+
         fn read(&mut self, offset: u64, output: &mut [u8]) -> Result<(), u32> {
             let start = usize::try_from(offset).map_err(|_| 1_u32)?;
             let end = start.checked_add(output.len()).ok_or(1_u32)?;
