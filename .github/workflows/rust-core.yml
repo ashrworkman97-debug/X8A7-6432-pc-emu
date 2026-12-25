@@ -30,3 +30,9 @@ jobs:
         run: cargo build --manifest-path core-rust/Cargo.toml --release --target wasm32-unknown-unknown
       - name: Run Clippy
         run: cargo clippy --manifest-path core-rust/Cargo.toml --all-targets -- -D warnings
+      - name: Upload browser WebAssembly core
+        uses: actions/upload-artifact@v4
+        with:
+          name: x8a7-core-wasm
+          path: core-rust/target/wasm32-unknown-unknown/release/x8a7_core.wasm
+          if-no-files-found: error
