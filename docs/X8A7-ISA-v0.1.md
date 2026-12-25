@@ -28,7 +28,7 @@ Used by MOV and register-register arithmetic/logical instructions.
 
 `opcode[6] | destination[5] | signed-immediate[21]`
 
-MOVI sign-extends the 21-bit immediate to the processor's native word width.
+MOVI sign-extends the 21-bit immediate to the processor's native word width. MOVHI sign-extends the same immediate, shifts it left by 16 bits, and writes the result to the destination register. MOVHI is intended to construct addresses that do not fit in one MOVI.
 
 ### Memory format (M)
 
@@ -67,7 +67,7 @@ All branch targets must be four-byte aligned.
 | 0x0A | STOREW | Store one native word to RAM |
 | 0x0B | JUMP | Unconditional PC-relative branch |
 | 0x0C | JUMP-ZERO | Branch if the tested register is zero |
-| 0x0D | JUMP-NOT-ZERO | Branch if the tested register is not zero |
+| 0x0D | JUMP-NOT-ZERO | Branch if the tested register is not zero |\n| 0x0E | MOVHI | Load a signed 21-bit immediate shifted left by 16 bits |
 
 ## Flags
 
