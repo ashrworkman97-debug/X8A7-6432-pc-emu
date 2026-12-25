@@ -1,0 +1,32 @@
+name: X8A7 Rust Core
+
+on:
+  push:
+    paths:
+      - "core-rust/**"
+      - "docs/X8A7-ISA-v0.1.md"
+      - ".github/workflows/rust-core.yml"
+  pull_request:
+    paths:
+      - "core-rust/**"
+      - "docs/X8A7-ISA-v0.1.md"
+      - ".github/workflows/rust-core.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --manifest-path core-rust/Cargo.toml -- --check
+      - name: Run CPU tests
+        run: cargo test --manifest-path core-rust/Cargo.toml
+      - name: Check WebAssembly compilation
+        run: cargo build --manifest-path core-rust/Cargo.toml --release --target wasm32-unknown-unknown
+      - name: Run Clippy
+        run: cargo clippy --manifest-path core-rust/Cargo.toml --all-targets -- -D warnings
