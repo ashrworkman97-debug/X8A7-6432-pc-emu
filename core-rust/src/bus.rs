@@ -302,9 +302,9 @@ mod tests {
         }
 
         fn write(&mut self, offset: u64, input: &[u8]) -> Result<(), u32> {
-            let start = usize::try_from(offset).map_err(|_| 1)?;
-            let end = start.checked_add(input.len()).ok_or(1)?;
-            let destination = self.registers.get_mut(start..end).ok_or(2)?;
+            let start = usize::try_from(offset).map_err(|_| 1_u32)?;
+            let end = start.checked_add(input.len()).ok_or(1_u32)?;
+            let destination = self.registers.get_mut(start..end).ok_or(2_u32)?;
             destination.copy_from_slice(input);
             Ok(())
         }
