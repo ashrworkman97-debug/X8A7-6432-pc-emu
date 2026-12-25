@@ -21,11 +21,11 @@ The X8A7 foundation now includes:
 - A keyboard input queue that guest programs can read
 - A deterministic system timer advanced by completed CPU instructions
 - Typed host-side device inspection and input methods
-- Automated unit tests and a GitHub Actions build for native Rust and WebAssembly
+- A browser-facing WebAssembly API for booting, stepping, and reading the Rust machine\n- A guest bring-up program that writes through the virtual text-console MMIO device\n- Automated unit tests and a GitHub Actions build for native Rust and WebAssembly
 
 The ISA and physical memory map are both **Draft 0.1**. They are working designs and may change as the hardware is specified.
 
-The browser Power on button still runs the earlier small C-to-WebAssembly message demonstration. The Rust machine core and standard devices are not connected to the browser interface yet. The project does not boot an operating system.
+The browser Power on button now loads the Rust machine core from `x8a7_core.wasm`, starts an X8A7-32 or X8A7-64 machine, and executes a real guest program that writes to the virtual text console. The current bring-up machine uses 2 MiB of RAM and halts after printing its test message; the RAM slider is still a setup control and is not yet connected to machine allocation. This is not an operating-system boot yet.
 
 ## Project structure
 
@@ -72,7 +72,7 @@ cargo build --manifest-path core-rust/Cargo.toml --release --target wasm32-unkno
 
 ## Run the browser demonstration
 
-Open `index.html` in a modern browser. The generated WebAssembly message component is included locally, so a separate server is not required for this initial demonstration.
+Build the Rust WebAssembly target with the GitHub Actions workflow, download its `x8a7-core-wasm` artifact, and place `x8a7_core.wasm` beside `index.html`. Serve the project over HTTP (for example, GitHub Pages or a local web server), then open the page. The browser fetches and executes the actual Rust machine module.
 
 ## Next construction stages
 
