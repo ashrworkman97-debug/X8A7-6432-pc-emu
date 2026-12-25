@@ -89,7 +89,7 @@
         <button id="powerButton">Power on</button>
         <button id="resetButton" class="secondary" disabled>Reset</button>
       </div>
-      <p class="small">Power-on now executes a compiled WebAssembly component. This is a first runtime test, not a working CPU or operating system yet.</p>
+      <p class="small">Power On runs the Rust X8A7 CPU through WebAssembly. This bring-up build executes a real guest program on the virtual machine.</p>
     </section>
 
     <aside class="panel">
@@ -121,7 +121,95 @@
   <p class="small">X8A7-6432 is an original emulator project. No QEMU, Bochs, DOSBox, or other prebuilt emulation engine is used.</p>
 </main>
 
-<script src="core/boot-wasm.js"></script>
+<script>
+  const screenOutput = document.getElementById('screenOutput');
+  const screenStatus = document.getElementById('screenStatus');
+  const powerButton = document.getElementById('powerButton');
+  const resetButton = document.getElementById('resetButton');
+  const ram = document.getElementById('ram');
+  const ramValue = document.getElementById('ramValue');
+  const machineState = document.getElementById('machineState');
+  const achievement = document.getElementById('achievement');
+  let poweredOn = false;
+  let core = null;
+
+  function updateRam() {
+    const mb = Number(ram.value);
+    ramValue.textContent = mb >= 1024 ? (mb / 1024) + ' GB' : mb + ' MB';
+    if (mb > 1024) {
+      achievement.classList.add('show');
+      try { localStorage.setItem('x8a7-achievement-better-device', 'unlocked'); } catch {}
+    }
+  }
+
+  function readConsole() {
+    if (!core) return;
+    const length = core.exports.x8a7_console_len();
+    const bytes = new Uint8Array(length);
+    for (let i = 0; i < length; i++) bytes[i] = core.exports.x8a7_console_byte(i);
+    screenOutput.textContent = new TextDecoder().decode(bytes);
+  }
+
+  async function boot() {
+    if (poweredOn) return;
+    poweredOn = true;
+    powerButton.disabled = true;
+    resetButton.disabled = false;
+    machineState.textContent = 'Starting X8A7';
+    screenOutput.textContent = '';
+    screenStatus.textContent = 'LOADING RUST MACHINE CORE...';
+    try {
+      if (!window.WebAssembly) throw new Error('This browser does not support WebAssembly.');
+      const response = await fetch('x8a7_core.wasm');
+      if (!response.ok) throw new Error('Could not load x8a7_core.wasm. Build the Rust WebAssembly target and place the generated file beside index.html.');
+      const result = await WebAssembly.instantiate(await response.arrayBuffer(), {});
+      core = result.instance;
+      const mode = document.getElementById('architecture').value === 'X8A7-64' ? 64 : 32;
+      const status = core.exports.x8a7_boot(mode);
+      if (status !== 0) throw new Error('The X8A7 machine could not start (code ' + status + ').');
+      screenStatus.textContent = 'EXECUTING GUEST PROGRAM...';
+      let halted = false;
+      for (let i = 0; i < 256; i++) {
+        const step = core.exports.x8a7_step();
+        readConsole();
+        if (step === 1) { halted = true; break; }
+        if (step < 0) throw new Error('The guest CPU reported an execution fault (code ' + step + ').');
+      }
+      if (!halted) throw new Error('The guest program did not halt within the bring-up instruction limit.');
+      machineState.textContent = 'Powered on · X8A7 guest halted';
+      screenStatus.textContent = 'X8A7- ' + mode + ' · GUEST PROGRAM HALTED';
+    } catch (error) {
+      screenOutput.textContent = 'X8A7 startup failed: ' + error.message;
+      screenStatus.textContent = 'STARTUP ERROR';
+      machineState.textContent = 'Boot failed';
+      poweredOn = false;
+      powerButton.disabled = false;
+      resetButton.disabled = true;
+    }
+  }
+
+  function reset() {
+    poweredOn = false;
+    core = null;
+    machineState.textContent = 'Powered off';
+    screenOutput.textContent = 'Power is off.';
+    screenStatus.textContent = 'READY FOR POWER ON';
+    powerButton.disabled = false;
+    resetButton.disabled = true;
+  }
+
+  document.addEventListener('keydown', event => {
+    if (!core || !poweredOn || event.key.length !== 1) return;
+    core.exports.x8a7_key_down(event.key.charCodeAt(0));
+  });
+  ram.addEventListener('input', updateRam);
+  powerButton.addEventListener('click', () => { void boot(); });
+  resetButton.addEventListener('click', reset);
+  try {
+    if (localStorage.getItem('x8a7-achievement-better-device') === 'unlocked') achievement.classList.add('show');
+  } catch {}
+  updateRam();
+</script>
 <script>
   const screenOutput = document.getElementById('screenOutput');
   const screenStatus = document.getElementById('screenStatus');
