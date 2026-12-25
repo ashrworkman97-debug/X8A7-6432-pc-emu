@@ -135,7 +135,7 @@ impl Cpu {
             return Ok(StepOutcome::Halted);
         }
 
-        if self.program_counter % INSTRUCTION_BYTES != 0 {
+        if !self.program_counter.is_multiple_of(INSTRUCTION_BYTES) {
             return Err(CpuError::UnalignedProgramCounter(self.program_counter));
         }
 
@@ -292,7 +292,7 @@ impl Cpu {
 
     fn branch_relative(&mut self, byte_offset: i64) -> Result<(), CpuError> {
         let target = add_signed_offset(self.program_counter, byte_offset)?;
-        if target % INSTRUCTION_BYTES != 0 {
+        if !target.is_multiple_of(INSTRUCTION_BYTES) {
             return Err(CpuError::UnalignedProgramCounter(target));
         }
         self.program_counter = target;
