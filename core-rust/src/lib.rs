@@ -9,6 +9,9 @@ pub mod devices;
 pub mod isa;
 pub mod machine;
 
+#[cfg(target_arch = "wasm32")]
+mod wasm_api;
+
 pub use bus::{Bus, BusAccess, BusAccessKind, BusDevice, BusError, RamBus, SystemBus};
 pub use cpu::{Cpu, CpuError, CpuFlags, CpuMode, RunOutcome, StepOutcome};
 pub use devices::{
